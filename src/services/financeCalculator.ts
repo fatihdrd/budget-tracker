@@ -84,36 +84,53 @@ export function getCardAvailableLimit(
   installments: InstallmentPurchase[],
   expenses: Expense[],
   cardPayments?: CardPayment[],
-  openingDebts?: CardStatementOpeningDebt[]
+  openingDebts?: CardStatementOpeningDebt[],
+  overrides: CardStatementDayOverride[] = []
 ): number {
-  const singlePaymentBlocked = expenses
-    .filter((e) => e.cardId === card.id && e.paymentType === "credit_card")
-    .reduce((sum, e) => sum + e.amount, 0);
+  const today = dayjs().format("YYYY-MM-DD");
+  const currentStatementMonth = getStatementMonthForDate(today, card, overrides);
 
-  const installmentBlocked = installments
-    .filter((i) => i.cardId === card.id)
-    .reduce(
-      (sum, i) =>
-        sum +
-        (i.totalAmount ?? i.monthlyAmount * i.remainingInstallmentCount),
-      0
-    );
+  // Current period: opening debt carried into this period + installments + direct expenses for this month
+  const currentPeriodDebt = getCardStatementDebtRaw(
+    installments,
+    expenses,
+    card,
+    currentStatementMonth,
+    openingDebts,
+    overrides
+  );
 
-  const openingDebtBlocked = (openingDebts ?? [])
-    .filter((d) => d.cardId === card.id)
+  // Past opening debts (statement months OTHER than the current one).
+  // The current month's opening debt is already counted inside currentPeriodDebt via
+  // getCardStatementDebtRaw, so excluding it here prevents double-counting.
+  const pastOpeningDebts = (openingDebts ?? [])
+    .filter((d) => d.cardId === card.id && d.statementMonth !== currentStatementMonth)
     .reduce((sum, d) => sum + d.amount, 0);
+
+  // Future installment obligations: months AFTER the current statement month.
+  // The current month's installment is already inside currentPeriodDebt, so we add
+  // only the remaining future months so the full purchase amount blocks the limit.
+  const currentMonthDate = dayjs(currentStatementMonth + "-01");
+  const futureInstallments = installments
+    .filter((i) => i.cardId === card.id)
+    .reduce((sum, i) => {
+      const firstDate = dayjs(i.firstStatementMonth + "-01");
+      const monthsElapsed = currentMonthDate.diff(firstDate, "month");
+      const totalInstallments = i.installmentCount ?? i.remainingInstallmentCount;
+      // Months remaining strictly AFTER the current statement month
+      const monthsAfterCurrent =
+        monthsElapsed < 0
+          ? totalInstallments          // installment not yet started — all months are future
+          : Math.max(0, totalInstallments - monthsElapsed - 1);
+      return sum + monthsAfterCurrent * i.monthlyAmount;
+    }, 0);
 
   const totalPaid = (cardPayments ?? [])
     .filter((p) => p.cardId === card.id)
     .reduce((sum, p) => sum + p.amount, 0);
 
-  const available =
-    card.limit -
-    singlePaymentBlocked -
-    installmentBlocked -
-    openingDebtBlocked +
-    totalPaid;
-  return Math.min(card.limit, Math.max(0, available));
+  const used = currentPeriodDebt + pastOpeningDebts + futureInstallments - totalPaid;
+  return Math.min(card.limit, Math.max(0, card.limit - used));
 }
 
 export function getInstallmentCurrentIndex(
@@ -288,7 +305,6 @@ export function getMonthlyDebtPaymentTotal(
 ): number {
   const targetMonth = month ?? dayjs().format("YYYY-MM");
   const targetDate = dayjs(targetMonth + "-01");
-  const todayMonth = dayjs().startOf("month");
 
   return debts.reduce((total, debt) => {
     if (debt.isCompleted) return total;
@@ -297,9 +313,12 @@ export function getMonthlyDebtPaymentTotal(
     const elapsedSinceFirst = targetDate.diff(firstPayment, "month");
     if (elapsedSinceFirst < 0) return total;
 
-    const todayElapsed = todayMonth.diff(firstPayment, "month");
-    const totalMonths = todayElapsed + debt.remainingMonthCount;
-    if (elapsedSinceFirst >= totalMonths) return total;
+    // originalMonthCount is the authoritative total schedule length.
+    // Fallback: reconstruct only for legacy records that were never migrated
+    // (no payments ever made → remainingMonthCount still equals original total).
+    const todayElapsed = dayjs().startOf("month").diff(firstPayment, "month");
+    const schedule = debt.originalMonthCount ?? (todayElapsed + debt.remainingMonthCount);
+    if (elapsedSinceFirst >= schedule) return total;
 
     return total + debt.monthlyPayment;
   }, 0);

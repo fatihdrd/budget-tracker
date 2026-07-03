@@ -1,6 +1,6 @@
 import React from "react";
 import { View, StyleSheet, Alert, TouchableOpacity } from "react-native";
-import { Text, useTheme, FAB, IconButton, Divider, Button } from "react-native-paper";
+import { Text, useTheme, FAB, IconButton, Divider } from "react-native-paper";
 import { router } from "expo-router";
 import { AppScreen, MoneyText } from "../../src/components";
 import { useAppStore } from "../../src/stores/useAppStore";
@@ -56,8 +56,8 @@ export default function DebtsScreen() {
     <AppScreen style={styles.screen}>
       {/* Summary */}
       <View style={[styles.summaryCard, { backgroundColor: theme.colors.elevation.level2 }]}>
-        <Text style={[styles.summaryTitle, { color: theme.colors.primary }]}>
-          Genel Bakış
+        <Text style={[styles.summaryTitle, { color: theme.colors.onSurfaceVariant }]}>
+          GENEL BAKIŞ
         </Text>
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
@@ -69,7 +69,7 @@ export default function DebtsScreen() {
           <View style={[styles.summaryDivider, { backgroundColor: theme.colors.outline }]} />
           <View style={styles.summaryItem}>
             <Text style={[styles.summaryLabel, { color: theme.colors.onSurfaceVariant }]}>
-              Kalan Toplam Borç
+              Kalan Toplam
             </Text>
             <MoneyText amount={totalRemaining} size="medium" />
           </View>
@@ -89,27 +89,47 @@ export default function DebtsScreen() {
             key={debt.id}
             style={[styles.debtItem, { backgroundColor: theme.colors.elevation.level2 }]}
           >
+            {/* Header row */}
             <View style={styles.debtHeader}>
               <View style={styles.debtTitleBlock}>
-                <Text style={[styles.debtName, { color: theme.colors.primary }]}>
-                  {debt.name}
-                </Text>
+                <View style={styles.debtNameRow}>
+                  {debt.isCompleted && (
+                    <View style={[styles.completedDot, { backgroundColor: theme.colors.secondary }]} />
+                  )}
+                  <Text style={[styles.debtName, { color: theme.colors.primary }]} numberOfLines={1}>
+                    {debt.name}
+                  </Text>
+                </View>
                 <Text style={[styles.debtMeta, { color: theme.colors.onSurfaceVariant }]}>
                   İlk Ödeme: {dayjs(debt.firstPaymentDate).format("DD MMM YYYY")}
                 </Text>
               </View>
-              <IconButton
-                icon="delete-outline"
-                iconColor={theme.colors.error}
-                size={20}
-                onPress={() => handleDelete(debt.id, debt.name)}
-              />
+              <View style={styles.headerActions}>
+                {!debt.isCompleted && (
+                  <TouchableOpacity
+                    style={[styles.paidChip, { backgroundColor: theme.colors.secondaryContainer }]}
+                    onPress={() => handleMarkPaid(debt.id, debt.name)}
+                  >
+                    <Text style={[styles.paidChipText, { color: theme.colors.onSecondaryContainer }]}>
+                      ✓ Ödendi
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <IconButton
+                  icon="delete-outline"
+                  iconColor={theme.colors.error}
+                  size={18}
+                  style={styles.deleteBtn}
+                  onPress={() => handleDelete(debt.id, debt.name)}
+                />
+              </View>
             </View>
-            <Divider style={styles.divider} />
+
+            {/* Stats row */}
             <View style={styles.debtStats}>
               <View style={styles.debtStat}>
                 <Text style={[styles.debtStatLabel, { color: theme.colors.onSurfaceVariant }]}>
-                  Aylık Ödeme
+                  Aylık
                 </Text>
                 <MoneyText
                   amount={debt.monthlyPayment}
@@ -128,22 +148,19 @@ export default function DebtsScreen() {
               </View>
               {debt.totalDebt ? (
                 <>
-                  <View
-                    style={[styles.debtStatSep, { backgroundColor: theme.colors.outline }]}
-                  />
+                  <View style={[styles.debtStatSep, { backgroundColor: theme.colors.outline }]} />
                   <View style={styles.debtStat}>
-                    <Text
-                      style={[styles.debtStatLabel, { color: theme.colors.onSurfaceVariant }]}
-                    >
-                      Toplam Borç
+                    <Text style={[styles.debtStatLabel, { color: theme.colors.onSurfaceVariant }]}>
+                      Toplam
                     </Text>
                     <MoneyText amount={debt.totalDebt} size="small" />
                   </View>
                 </>
               ) : null}
             </View>
+
             {debt.note ? (
-              <Text style={[styles.debtNote, { color: theme.colors.onSurfaceVariant }]}>
+              <Text style={[styles.debtNote, { color: theme.colors.onSurfaceVariant }]} numberOfLines={2}>
                 {debt.note}
               </Text>
             ) : null}
@@ -160,40 +177,21 @@ export default function DebtsScreen() {
                   </Text>
                   {payments.map((p) => (
                     <View key={p.id} style={styles.paymentRow}>
-                      <View style={styles.paymentInfo}>
-                        <Text style={[styles.paymentDate, { color: theme.colors.onSurface }]}>
-                          {dayjs(p.paymentDate).format("DD MMM YYYY")}
-                        </Text>
-                      </View>
+                      <Text style={[styles.paymentDate, { color: theme.colors.onSurfaceVariant }]}>
+                        {dayjs(p.paymentDate).format("DD MMM YYYY")}
+                      </Text>
                       <MoneyText amount={p.amount} size="small" color={theme.colors.primary} />
                       <TouchableOpacity
                         style={styles.paymentDelete}
                         onPress={() => handleDeletePayment(p.id)}
                       >
-                        <Text style={{ color: theme.colors.error, fontSize: 16 }}>✕</Text>
+                        <Text style={{ color: theme.colors.error, fontSize: 14 }}>✕</Text>
                       </TouchableOpacity>
                     </View>
                   ))}
                 </>
               );
             })()}
-            {debt.isCompleted ? (
-              <View style={[styles.completedBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
-                <Text style={[styles.completedText, { color: theme.colors.onSecondaryContainer }]}>
-                  ✓ Tamamlandı
-                </Text>
-              </View>
-            ) : (
-              <Button
-                mode="contained-tonal"
-                compact
-                onPress={() => handleMarkPaid(debt.id, debt.name)}
-                style={styles.paidBtn}
-                icon="check"
-              >
-                Ödendi
-              </Button>
-            )}
           </View>
         ))
       )}
@@ -210,60 +208,70 @@ export default function DebtsScreen() {
 
 const styles = StyleSheet.create({
   screen: { paddingBottom: 100 },
-  summaryCard: {
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
+
+  // ── Summary card ──────────────────────────────────────────────
+  summaryCard: { borderRadius: 14, padding: 12, marginBottom: 12 },
+  summaryTitle: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginBottom: 10,
   },
-  summaryTitle: { fontSize: 14, fontWeight: "700", marginBottom: 14 },
   summaryRow: { flexDirection: "row", alignItems: "center" },
-  summaryItem: { flex: 1, alignItems: "center" },
-  summaryLabel: { fontSize: 11, marginBottom: 5, textAlign: "center" },
-  summaryDivider: { width: 1, height: 40 },
-  empty: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingTop: 80,
-  },
-  emptyText: { textAlign: "center", lineHeight: 22 },
-  debtItem: { borderRadius: 14, padding: 14, marginBottom: 10 },
-  debtHeader: { flexDirection: "row", alignItems: "center" },
-  debtTitleBlock: { flex: 1 },
-  debtName: { fontSize: 16, fontWeight: "700" },
-  debtMeta: { fontSize: 12, marginTop: 2 },
-  divider: { marginVertical: 10 },
-  debtStats: { flexDirection: "row", alignItems: "center" },
-  debtStat: { flex: 1, alignItems: "center" },
-  debtStatLabel: { fontSize: 11, marginBottom: 4, textAlign: "center" },
-  debtStatSep: { width: 1, height: 36 },
-  debtMonths: { fontSize: 14, fontWeight: "700" },
-  debtNote: { fontSize: 12, marginTop: 8, fontStyle: "italic" },
-  completedBadge: {
-    marginTop: 10,
-    alignSelf: "flex-start",
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  completedText: { fontSize: 12, fontWeight: "700" },
-  paidBtn: { marginTop: 10, alignSelf: "flex-start" },
-  fab: { position: "absolute", bottom: 24, right: 16 },
+  summaryItem: { flex: 1, alignItems: "center", gap: 3 },
+  summaryLabel: { fontSize: 10, textAlign: "center" },
+  summaryDivider: { width: 1, height: 36, marginHorizontal: 8 },
+
+  // ── Empty state ───────────────────────────────────────────────
+  empty: { flex: 1, justifyContent: "center", alignItems: "center", paddingTop: 80 },
+  emptyText: { textAlign: "center", lineHeight: 20, fontSize: 13 },
+
+  // ── Debt card ─────────────────────────────────────────────────
+  debtItem: { borderRadius: 12, padding: 11, marginBottom: 8 },
+  debtHeader: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
+  debtTitleBlock: { flex: 1, minWidth: 0 },
+  debtNameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
+  completedDot: { width: 7, height: 7, borderRadius: 4 },
+  debtName: { fontSize: 14, fontWeight: "700", flexShrink: 1 },
+  debtMeta: { fontSize: 10.5 },
+  deleteBtn: { margin: 0, marginRight: -4 },
+
+  // ── Stats row ─────────────────────────────────────────────────
+  debtStats: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
+  debtStat: { flex: 1, alignItems: "center", gap: 2 },
+  debtStatLabel: { fontSize: 10, textAlign: "center" },
+  debtStatSep: { width: 1, height: 30, marginHorizontal: 4 },
+  debtMonths: { fontSize: 13, fontWeight: "700" },
+  debtNote: { fontSize: 10.5, marginTop: 4, fontStyle: "italic", opacity: 0.8 },
+
+  // ── Payment history ───────────────────────────────────────────
+  divider: { marginVertical: 8 },
   historyHeader: {
-    fontSize: 11,
+    fontSize: 9.5,
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.8,
-    marginBottom: 6,
-    marginTop: 4,
+    marginBottom: 4,
+    marginTop: 2,
   },
   paymentRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 6,
+    justifyContent: "space-between",
+    paddingVertical: 4,
     gap: 8,
   },
-  paymentInfo: { flex: 1 },
-  paymentDate: { fontSize: 13 },
+  paymentDate: { fontSize: 11, flex: 1 },
   paymentDelete: { padding: 4 },
+
+  // ── Header actions ──────────────────────────────────────────────
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 2 },
+  paidChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  paidChipText: { fontSize: 11, fontWeight: "700" },
+  fab: { position: "absolute", bottom: 24, right: 16 },
 });

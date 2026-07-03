@@ -28,6 +28,12 @@
     "plugins": [
       "expo-router"
     ],
-    "scheme": "budget-tracker"
+    "scheme": "budget-tracker",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1b3c9dee-41fd-4873-86a3-0038d590c44a"
+      }
+    }
   }
 }
