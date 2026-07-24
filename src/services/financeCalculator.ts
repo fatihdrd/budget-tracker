@@ -107,6 +107,48 @@ export function getCardAvailableLimit(
     .filter((d) => d.cardId === card.id && d.statementMonth !== currentStatementMonth)
     .reduce((sum, d) => sum + d.amount, 0);
 
+  // Past months with tracked charges but NO user-entered opening debt.
+  // When the statement month advances, expenses/installments from the previous period
+  // would otherwise "disappear" from the limit calculation until the user manually
+  // enters an opening debt. This fills that gap automatically.
+  const coveredPastMonths = new Set(
+    (openingDebts ?? [])
+      .filter((d) => d.cardId === card.id && d.statementMonth !== currentStatementMonth)
+      .map((d) => d.statementMonth)
+  );
+  const pastMonthsWithActivity = new Set<string>();
+  expenses
+    .filter((e) => e.cardId === card.id && e.paymentType === "credit_card")
+    .forEach((e) => {
+      const m = getStatementMonthForDate(e.date, card, overrides);
+      if (m < currentStatementMonth) pastMonthsWithActivity.add(m);
+    });
+  installments
+    .filter((i) => i.cardId === card.id)
+    .forEach((i) => {
+      const total = i.installmentCount ?? i.remainingInstallmentCount;
+      for (let k = 0; k < total; k++) {
+        const m = dayjs(i.firstStatementMonth + "-01").add(k, "month").format("YYYY-MM");
+        if (m < currentStatementMonth) pastMonthsWithActivity.add(m);
+      }
+    });
+  const uncoveredPastCharges = Array.from(pastMonthsWithActivity)
+    .filter((m) => !coveredPastMonths.has(m))
+    .reduce((sum, m) => {
+      const instAmt = getInstallmentsForMonth(installments, m)
+        .filter((i) => i.cardId === card.id)
+        .reduce((s, i) => s + i.monthlyAmount, 0);
+      const expAmt = expenses
+        .filter(
+          (e) =>
+            e.cardId === card.id &&
+            e.paymentType === "credit_card" &&
+            getStatementMonthForDate(e.date, card, overrides) === m
+        )
+        .reduce((s, e) => s + e.amount, 0);
+      return sum + instAmt + expAmt;
+    }, 0);
+
   // Future installment obligations: months AFTER the current statement month.
   // The current month's installment is already inside currentPeriodDebt, so we add
   // only the remaining future months so the full purchase amount blocks the limit.
@@ -129,7 +171,7 @@ export function getCardAvailableLimit(
     .filter((p) => p.cardId === card.id)
     .reduce((sum, p) => sum + p.amount, 0);
 
-  const used = currentPeriodDebt + pastOpeningDebts + futureInstallments - totalPaid;
+  const used = currentPeriodDebt + pastOpeningDebts + uncoveredPastCharges + futureInstallments - totalPaid;
   return Math.min(card.limit, Math.max(0, card.limit - used));
 }
 

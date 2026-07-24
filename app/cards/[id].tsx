@@ -20,6 +20,7 @@ export default function CardDetailScreen() {
   const expenses = useAppStore((s) => s.expenses);
   const cardPayments = useAppStore((s) => s.cardPayments);
   const openingDebts = useAppStore((s) => s.openingDebts);
+  const cardStatementDayOverrides = useAppStore((s) => s.cardStatementDayOverrides);
   const removeCreditCard = useAppStore((s) => s.removeCreditCard);
 
   const card = creditCards.find((c) => c.id === id);
@@ -92,9 +93,9 @@ export default function CardDetailScreen() {
         <View style={styles.row}>
           <Text style={{ color: theme.colors.onSurfaceVariant }}>Kalan Limit</Text>
           <MoneyText
-            amount={getCardAvailableLimit(card, installmentPurchases, expenses, cardPayments, openingDebts)}
+            amount={getCardAvailableLimit(card, installmentPurchases, expenses, cardPayments, openingDebts, cardStatementDayOverrides)}
             size="medium"
-            color={getCardAvailableLimit(card, installmentPurchases, expenses, cardPayments, openingDebts) < 0 ? theme.colors.error : "#4CAF50"}
+            color={getCardAvailableLimit(card, installmentPurchases, expenses, cardPayments, openingDebts, cardStatementDayOverrides) < 0 ? theme.colors.error : "#4CAF50"}
           />
         </View>
         <View style={styles.row}>

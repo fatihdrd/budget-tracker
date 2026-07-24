@@ -34,6 +34,7 @@ export default function PayCardDebtScreen() {
   const expenses = useAppStore((s) => s.expenses);
   const cardPayments = useAppStore((s) => s.cardPayments);
   const openingDebts = useAppStore((s) => s.openingDebts);
+  const cardStatementDayOverrides = useAppStore((s) => s.cardStatementDayOverrides);
   const addCardPayment = useAppStore((s) => s.addCardPayment);
 
   const { control, handleSubmit, watch } = useForm<FormData>({
@@ -63,7 +64,8 @@ export default function PayCardDebtScreen() {
         installmentPurchases,
         expenses,
         cardPayments,
-        openingDebts
+        openingDebts,
+        cardStatementDayOverrides
       )
     : 0;
 

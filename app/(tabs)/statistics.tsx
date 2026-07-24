@@ -114,7 +114,7 @@ function CategoryDetailModal({
               <Text style={{ color: VARIANT, fontSize: 18 }}>✕</Text>
             </TouchableOpacity>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
             {items.map((item, idx) => (
               <View key={item.id}>
                 {idx > 0 && <Divider />}

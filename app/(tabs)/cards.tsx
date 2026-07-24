@@ -62,7 +62,8 @@ export default function CardsScreen() {
       installmentPurchases,
       expenses,
       cardPayments,
-      openingDebts
+      openingDebts,
+      cardStatementDayOverrides
     );
     const used = card.limit - available;
     const statementLabel = dayjs(activeStatementMonth + "-01").format("MMMM YYYY");
