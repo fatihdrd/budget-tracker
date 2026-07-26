@@ -107,15 +107,10 @@ export function getCardAvailableLimit(
     .filter((d) => d.cardId === card.id && d.statementMonth !== currentStatementMonth)
     .reduce((sum, d) => sum + d.amount, 0);
 
-  // Past months with tracked charges but NO user-entered opening debt.
-  // When the statement month advances, expenses/installments from the previous period
-  // would otherwise "disappear" from the limit calculation until the user manually
-  // enters an opening debt. This fills that gap automatically.
-  const coveredPastMonths = new Set(
-    (openingDebts ?? [])
-      .filter((d) => d.cardId === card.id && d.statementMonth !== currentStatementMonth)
-      .map((d) => d.statementMonth)
-  );
+  // Past months' tracked charges (ALL past months, regardless of opening debts).
+  // Opening debt = carry-forward balance from the previous period (separate concept).
+  // Tracked charges = new installments/expenses recorded in that month (separate concept).
+  // Both must be included independently so the used limit stays stable across statement cuts.
   const pastMonthsWithActivity = new Set<string>();
   expenses
     .filter((e) => e.cardId === card.id && e.paymentType === "credit_card")
@@ -132,8 +127,7 @@ export function getCardAvailableLimit(
         if (m < currentStatementMonth) pastMonthsWithActivity.add(m);
       }
     });
-  const uncoveredPastCharges = Array.from(pastMonthsWithActivity)
-    .filter((m) => !coveredPastMonths.has(m))
+  const pastTrackedCharges = Array.from(pastMonthsWithActivity)
     .reduce((sum, m) => {
       const instAmt = getInstallmentsForMonth(installments, m)
         .filter((i) => i.cardId === card.id)
@@ -171,7 +165,7 @@ export function getCardAvailableLimit(
     .filter((p) => p.cardId === card.id)
     .reduce((sum, p) => sum + p.amount, 0);
 
-  const used = currentPeriodDebt + pastOpeningDebts + uncoveredPastCharges + futureInstallments - totalPaid;
+  const used = currentPeriodDebt + pastOpeningDebts + pastTrackedCharges + futureInstallments - totalPaid;
   return Math.min(card.limit, Math.max(0, card.limit - used));
 }
 
